@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>大阪春櫻行程助手 2026</title>
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .header-banner {
+            height: 220px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.1), rgba(0,0,0,0.3)), url('https://lh3.googleusercontent.com/d/1JR24baQGLfq7VV7k1fTs5_NGJjGXBMps');
+            background-size: cover;
+            background-position: left center;
+        }
+
+        .curved-container {
+            border-top-left-radius: 30px;
+            border-top-right-radius: 30px;
+            margin-top: -30px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .transport-line {
+            width: 2px;
+            background: #e2e8f0;
+            margin-left: 24px;
+        }
+
+        .animate-slide-up {
+            animation: slideUp 0.3s ease-out forwards;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .weather-expand-enter-active, .weather-expand-leave-active {
+            transition: all 0.3s ease;
+            max-height: 250px;
+            overflow: hidden;
+        }
+        .weather-expand-enter-from, .weather-expand-leave-to {
+            max-height: 0;
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="max-w-md mx-auto min-h-screen bg-white shadow-2xl relative overflow-x-hidden pb-12">
+        
+        <!-- Header -->
+        <header class="header-banner relative flex items-end p-6">
+            <div class="absolute inset-0 bg-black/5"></div>
+            <div class="relative z-10 w-full flex justify-end items-end">
+                <div class="flex space-x-2">
+                    <button @click="currentTab = 'itinerary'" :class="currentTab === 'itinerary' ? 'bg-blue-600 text-white scale-110' : 'bg-white/90 text-gray-500'" class="p-3 rounded-full shadow-lg transition-all"><i data-lucide="map-pin" class="w-5 h-5"></i></button>
+                    <button @click="currentTab = 'info'" :class="currentTab === 'info' ? 'bg-blue-600 text-white scale-110' : 'bg-white/90 text-gray-500'" class="p-3 rounded-full shadow-lg transition-all"><i data-lucide="info" class="w-5 h-5"></i></button>
+                    <button @click="currentTab = 'finance'" :class="currentTab === 'finance' ? 'bg-blue-600 text-white scale-110' : 'bg-white/90 text-gray-500'" class="p-3 rounded-full shadow-lg transition-all"><i data-lucide="circle-dollar-sign" class="w-5 h-5"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="bg-white curved-container p-5 min-h-[600px]">
+            
+            <!-- 1. 行程分頁 -->
+            <section v-if="currentTab === 'itinerary'" class="animate-slide-up">
+                <div class="mb-6">
+                    <div class="flex justify-end mb-2 px-1">
+                        <select v-model="selectedCity" class="text-[10px] font-black bg-blue-50 text-blue-600 py-1.5 px-3 rounded-full border-none ring-1 ring-blue-100 outline-none">
+                            <option value="osaka">大阪府 Osaka</option>
+                            <option value="kyoto">京都府 Kyoto</option>
+                        </select>
+                    </div>
+
+                    <div @click="weatherOpen = !weatherOpen" class="bg-gradient-to-br from-blue-50 to-white rounded-3xl p-5 border border-blue-100 cursor-pointer shadow-sm active:scale-[0.98] transition-all">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center">
+                                    <i :data-lucide="weatherData[selectedCity].icon" class="w-8 h-8 text-blue-400"></i>
+                                </div>
+                                <div>
+                                    <p class="text-[10px] text-blue-400 font-black uppercase tracking-widest">{{ selectedCity === 'osaka' ? 'Osaka' : 'Kyoto' }} Forecast</p>
+                                    <p class="font-black text-slate-800 text-lg">{{ weatherData[selectedCity].high }}°C <span class="text-sm font-medium text-slate-400">/ {{ weatherData[selectedCity].low }}°C</span></p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-[10px] font-bold text-slate-400">降雨 {{ weatherData[selectedCity].rain }}%</p>
+                                <i data-lucide="chevron-down" :class="weatherOpen ? 'rotate-180' : ''" class="w-5 h-5 text-blue-300 ml-auto mt-1 transition-transform"></i>
+                            </div>
+                        </div>
+                        <transition name="weather-expand">
+                            <div v-if="weatherOpen" class="mt-4 pt-4 border-t border-blue-100/50">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="flex items-center space-x-2">
+                                        <i data-lucide="thermometer" class="w-4 h-4 text-red-300"></i>
+                                        <span class="text-[11px] font-bold text-slate-500">體感溫度 {{ weatherData[selectedCity].feelsLike }}°C</span>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <i data-lucide="droplets" class="w-4 h-4 text-blue-300"></i>
+                                        <span class="text-[11px] font-bold text-slate-500">濕度 {{ weatherData[selectedCity].humidity }}%</span>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <i data-lucide="sun" class="w-4 h-4 text-orange-300"></i>
+                                        <span class="text-[11px] font-bold text-slate-500">UV {{ weatherData[selectedCity].uv }}</span>
+                                    </div>
+                                    <div class="flex items-center space-x-2">
+                                        <i data-lucide="wind" class="w-4 h-4 text-slate-300"></i>
+                                        <span class="text-[11px] font-bold text-slate-500">北風 3m/s</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </transition>
+                    </div>
+                </div>
+
+                <div class="flex justify-center w-full mb-6">
+                    <div class="flex space-x-3 overflow-x-auto no-scrollbar py-2 px-4 max-w-full">
+                        <button v-for="d in dates" :key="d.date" @click="selectedDate = d.date"
+                            :class="selectedDate === d.date ? 'bg-blue-600 text-white scale-110 shadow-xl shadow-blue-100' : 'bg-slate-50 text-slate-400'"
+                            class="flex-shrink-0 w-16 h-20 rounded-3xl flex flex-col items-center justify-center transition-all duration-300">
+                            <span class="text-[10px] font-black opacity-70 uppercase">{{ d.weekday }}</span>
+                            <span class="text-xl font-black">{{ d.dayNum }}</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative min-h-[300px]">
+                    <div v-for="(element, index) in dailyPlans[selectedDate]" :key="element.id">
+                        <div :class="element.type === '交通方式' ? 'bg-slate-50 border-slate-200' : 'bg-white border-slate-100'" 
+                             class="border rounded-3xl p-5 shadow-sm flex items-start relative z-10">
+                            <div class="flex-grow">
+                                <div class="flex justify-between items-start">
+                                    <div class="flex items-center space-x-2">
+                                        <span :class="getTypeColor(element.type)" class="text-[9px] px-2.5 py-0.5 rounded-full font-black tracking-wider uppercase">{{ element.type }}</span>
+                                        <span v-if="element.transportTime" class="flex items-center bg-blue-100 text-blue-700 text-[10px] font-black px-2 py-0.5 rounded-lg">
+                                            <i data-lucide="clock" class="w-3 h-3 mr-1"></i>
+                                            約 {{ element.transportTime }} 分鐘
+                                        </span>
+                                    </div>
+                                    <span class="text-[10px] text-slate-400 font-black tracking-tight">{{ element.time }}</span>
+                                </div>
+                                <h3 class="font-black text-slate-800 mt-2 text-base flex items-center">
+                                    <i v-if="element.type === '交通方式'" :data-lucide="getTransportIcon(element.transportMode)" class="w-4 h-4 mr-2 text-blue-500"></i>
+                                    {{ element.name }}
+                                </h3>
+                                <div class="mt-3 space-y-2 text-[11px] text-slate-500 font-medium">
+                                    <p v-if="element.businessHours" class="flex items-center"><i data-lucide="calendar" class="w-3.5 h-3.5 mr-2 text-slate-300"></i>{{ element.businessHours }}</p>
+                                    <p v-if="element.ticket" class="flex items-center text-blue-600 font-bold"><i data-lucide="ticket" class="w-3.5 h-3.5 mr-2 opacity-60"></i>{{ element.ticket }}</p>
+                                    <div v-if="element.note" class="bg-white/50 text-slate-600 p-3 rounded-2xl border border-slate-100 mt-2 italic leading-relaxed whitespace-pre-line">
+                                        {{ element.note }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="index < dailyPlans[selectedDate].length - 1" class="transport-line h-6"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. 資訊分頁 -->
+            <section v-if="currentTab === 'info'" class="space-y-6 animate-slide-up pb-10">
+                <!-- 航班詳細資訊 -->
+                <div class="bg-slate-900 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+                    <div class="flex justify-between items-center mb-6">
+                        <span class="text-[10px] font-black px-3 py-1 bg-blue-600 rounded-full uppercase tracking-widest">Flight Details</span>
+                        <span class="text-[10px] font-bold opacity-60 tracking-widest">2026/04/02 - 04/06</span>
+                    </div>
+
+                    <!-- 去程 IT-284 -->
+                    <div class="mb-8 relative z-10">
+                        <div class="flex items-center space-x-2 mb-3">
+                            <span class="bg-blue-600 text-[10px] font-black px-2 py-0.5 rounded">去程 IT-284</span>
+                            <span class="text-[10px] font-bold text-slate-400 italic">4/2 (週四)</span>
+                        </div>
+                        <div class="flex justify-between items-center px-2">
+                            <div class="text-left">
+                                <p class="text-2xl font-black">KHH</p>
+                                <p class="text-[11px] font-bold mt-1">高雄 07:15</p>
+                            </div>
+                            <div class="flex-grow flex flex-col items-center px-4">
+                                <span class="text-[9px] font-black opacity-30 mb-1">2h 55m</span>
+                                <div class="w-full h-px bg-white/20 relative">
+                                    <i data-lucide="plane" class="w-4 h-4 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 text-blue-400"></i>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-black">KIX</p>
+                                <p class="text-[11px] font-bold mt-1">關西 10:55</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-2 gap-2">
+                            <div class="bg-white/10 p-2 rounded-xl border border-white/5">
+                                <p class="text-[9px] opacity-50 font-black">建議報到時間</p>
+                                <p class="text-[11px] font-bold">05:15 AM</p>
+                            </div>
+                            <div class="bg-white/10 p-2 rounded-xl border border-white/5">
+                                <p class="text-[9px] opacity-50 font-black">報到櫃檯</p>
+                                <p class="text-[11px] font-bold">高雄國際航廈</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-white/10 my-6"></div>
+
+                    <!-- 回程 IT-285 -->
+                    <div class="relative z-10">
+                        <div class="flex items-center space-x-2 mb-3">
+                            <span class="bg-orange-600 text-[10px] font-black px-2 py-0.5 rounded">回程 IT-285</span>
+                            <span class="text-[10px] font-bold text-slate-400 italic">4/6 (週一)</span>
+                        </div>
+                        <div class="flex justify-between items-center px-2">
+                            <div class="text-left">
+                                <p class="text-2xl font-black">KIX</p>
+                                <p class="text-[11px] font-bold mt-1">關西 12:00</p>
+                            </div>
+                            <div class="flex-grow flex flex-col items-center px-4">
+                                <span class="text-[9px] font-black opacity-30 mb-1">3h 0m</span>
+                                <div class="w-full h-px bg-white/20 relative">
+                                    <i data-lucide="plane" class="w-4 h-4 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 text-orange-400"></i>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-black">KHH</p>
+                                <p class="text-[11px] font-bold mt-1">高雄 14:00</p>
+                            </div>
+                        </div>
+                        <div class="mt-4 grid grid-cols-2 gap-2">
+                            <div class="bg-white/10 p-2 rounded-xl border border-white/5">
+                                <p class="text-[9px] opacity-50 font-black">建議報到時間</p>
+                                <p class="text-[11px] font-bold">09:30 AM</p>
+                            </div>
+                            <div class="bg-white/10 p-2 rounded-xl border border-white/5">
+                                <p class="text-[9px] opacity-50 font-black">航廈入口</p>
+                                <p class="text-[11px] font-bold">KIX 第一航廈</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 住宿資訊 -->
+                <div class="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-black text-slate-800 flex items-center"><i data-lucide="hotel" class="w-5 h-5 mr-2 text-blue-600"></i>住宿資訊</h3>
+                        <a href="https://maps.app.goo.gl/yQYf9rL4p5W4k5t18" target="_blank" class="flex items-center space-x-1.5 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-full hover:bg-blue-100 transition-colors">
+                            <i data-lucide="map" class="w-4 h-4"></i>
+                            <span class="text-[11px] font-black">導航</span>
+                        </a>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <p class="text-sm font-black text-slate-800">Tokyu Stay Osaka Hommachi</p>
+                            <p class="text-[11px] text-slate-500 font-medium">東急STAY大阪本町</p>
+                        </div>
+                        <div class="flex items-start">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 mr-2 text-slate-300 mt-1"></i>
+                            <p class="text-[11px] text-slate-400 leading-relaxed">〒541-0056 大阪府大阪市中央區久太郎町２丁目４−２４</p>
+                        </div>
+                        <div class="flex space-x-3">
+                            <div class="flex-1 bg-slate-50 p-3 rounded-2xl">
+                                <span class="block text-[9px] font-black text-slate-400 uppercase mb-1">Check-in</span>
+                                <span class="text-[11px] font-bold text-slate-700">15:00 後</span>
+                            </div>
+                            <div class="flex-1 bg-slate-50 p-3 rounded-2xl">
+                                <span class="block text-[9px] font-black text-slate-400 uppercase mb-1">Check-out</span>
+                                <span class="text-[11px] font-bold text-slate-700">11:00 前</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 行前準備提醒 -->
+                <div class="bg-orange-50 border border-orange-100 rounded-3xl p-6 shadow-sm">
+                    <h3 class="font-black text-orange-800 flex items-center mb-4"><i data-lucide="bell-ring" class="w-5 h-5 mr-2"></i>行前準備提醒</h3>
+                    <ul class="space-y-4">
+                        <li class="flex items-start space-x-3">
+                            <div class="w-5 h-5 bg-orange-200 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5">
+                                <i data-lucide="check" class="w-3 h-3 text-orange-700"></i>
+                            </div>
+                            <div>
+                                <p class="text-[12px] font-black text-slate-800">檢查必備證件與網路</p>
+                                <p class="text-[10px] text-slate-500 font-medium">護照效期是否六個月以上、eSIM/網卡是否領取。</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start space-x-3">
+                            <div class="w-5 h-5 bg-orange-200 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5">
+                                <i data-lucide="check" class="w-3 h-3 text-orange-700"></i>
+                            </div>
+                            <div>
+                                <p class="text-[12px] font-black text-slate-800">交通卡預先儲值</p>
+                                <p class="text-[10px] text-slate-500 font-medium">建議 Apple Wallet 預加 ICOCA 或 Suica，出關後免排隊。</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start space-x-3">
+                            <div class="w-5 h-5 bg-orange-200 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5">
+                                <i data-lucide="check" class="w-3 h-3 text-orange-700"></i>
+                            </div>
+                            <div>
+                                <p class="text-[12px] font-black text-slate-800">氣溫注意與保暖</p>
+                                <p class="text-[10px] text-slate-500 font-medium">櫻花季早晚溫差大 (10-18度)，建議洋蔥式穿搭並攜帶輕便傘。</p>
+                            </div>
+                        </li>
+                        <li class="flex items-start space-x-3">
+                            <div class="w-5 h-5 bg-orange-200 rounded-full flex-shrink-0 flex items-center justify-center mt-0.5">
+                                <i data-lucide="check" class="w-3 h-3 text-orange-700"></i>
+                            </div>
+                            <div>
+                                <p class="text-[12px] font-black text-slate-800">Visit Japan Web</p>
+                                <p class="text-[10px] text-slate-500 font-medium">出發前完成登錄並截圖 QR Code，加速入境審查。</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- 3. 匯率分頁 -->
+            <section v-if="currentTab === 'finance'" class="animate-slide-up space-y-6 pb-10">
+                <!-- 匯率轉換 -->
+                <div class="bg-slate-50 rounded-3xl p-6 border border-slate-100 shadow-sm">
+                    <div class="space-y-4">
+                        <div class="relative">
+                            <span class="absolute left-5 top-1/2 -translate-y-1/2 font-black text-slate-400">¥</span>
+                            <input v-model.number="exchange.jpy" type="number" class="w-full bg-white border-none ring-1 ring-slate-200 rounded-2xl p-5 pl-10 text-3xl font-black text-slate-800 outline-none">
+                        </div>
+                        <div class="bg-blue-600 rounded-2xl p-6 text-white shadow-xl shadow-blue-100">
+                            <p class="text-xs opacity-60 font-black uppercase mb-1">Estimated TWD (Rate: {{exchange.rate}})</p>
+                            <p class="text-4xl font-black tracking-tight">NT$ {{ Math.round(exchange.jpy * exchange.rate).toLocaleString() }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 購物溫馨提醒 -->
+                <div class="bg-rose-50 border border-rose-100 rounded-3xl p-6 flex items-center space-x-4">
+                    <div class="w-14 h-14 bg-rose-100 rounded-2xl flex flex-shrink-0 items-center justify-center shadow-inner">
+                        <i data-lucide="shopping-bag" class="w-7 h-7 text-rose-600"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-black text-rose-900 text-base">購物溫馨提醒</h4>
+                        <p class="text-[12px] text-rose-700 font-bold mt-0.5 italic">「日本是免稅不是免費，消費請留意唷！」</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, watch, nextTick } = Vue;
+
+        const App = {
+            setup() {
+                const currentTab = ref('itinerary');
+                const selectedDate = ref('2026-04-02');
+                const weatherOpen = ref(false);
+                const selectedCity = ref('osaka');
+
+                const weatherData = {
+                    osaka: { icon: 'cloud-sun', high: 17, low: 11, rain: 10, advice: '今日雲量較多，回程請注意隨身行李。', feelsLike: 16, humidity: 55, uv: '低' },
+                    kyoto: { icon: 'cloud-sun', high: 16, low: 9, rain: 10, advice: '早晚氣溫較低。', feelsLike: 15, humidity: 50, uv: '低' }
+                };
+
+                const dates = [
+                    { date: '2026-04-02', dayNum: '2', weekday: '週四' },
+                    { date: '2026-04-03', dayNum: '3', weekday: '週五' },
+                    { date: '2026-04-04', dayNum: '4', weekday: '週六' },
+                    { date: '2026-04-05', dayNum: '5', weekday: '週日' },
+                    { date: '2026-04-06', dayNum: '6', weekday: '週一' },
+                ];
+
+                const dailyPlans = ref({
+                    '2026-04-02': [
+                        { id: 1, type: '航班', name: '抵達關西機場 IT-284', time: '10:55', note: '高雄 07:15 起飛，預計 10:55 落地。\n出關後請先領取網卡或開啟 eSIM。' },
+                        { id: 2, type: '交通方式', name: '南海電鐵 特急Rapi:t', time: '11:40', transportMode: 'train', transportTime: 40, note: '關西機場 > 難波站\n舒適寬敞的「藍色武士」特急，約 40 分鐘直達市區。' },
+                        { id: 3, type: '交通方式', name: '地鐵御堂筋線', time: '12:30', transportMode: 'train', transportTime: 10, note: '難波站 > 本町站\n轉乘地鐵前往飯店所在區域。' },
+                        { id: 4, type: '住宿', name: '飯店寄放行李', time: '13:00', note: '東急STAY大阪本町\n先將大件行李寄放，輕鬆開始首日行程。' },
+                        { id: 5, type: '景點', name: '大阪城公園 (賞櫻)', time: '14:00', businessHours: '24小時', ticket: '入園免費', note: '享受春季午後散步，漫步在護城河畔的三千株櫻花林下，西之丸庭園是不可錯過的絕佳視角。' },
+                        { id: 51, type: '景點', name: '大阪城天守閣 (登頂)', time: '15:15', businessHours: '09:00 - 17:00', ticket: '大人 ¥600', note: '登上天守閣 8 樓展望台，將大阪市區景觀與整片粉紅櫻花毯盡收眼底。\n※國中生以下持證件免費。' },
+                        { id: 6, type: '住宿', name: '飯店正式 Check-in', time: '16:45', note: '回飯店完成入住手續，稍作休憩。' },
+                        { id: 7, type: '景點', name: '心齋橋、道頓堀自由活動', time: '18:30', note: '與格力高跑跑人合照，晚餐推薦品嚐大阪燒、章魚燒或一蘭拉麵。' }
+                    ],
+                    '2026-04-03': [
+                        { id: 301, type: '住宿', name: '飯店出發', time: '08:00', note: '早起避開人潮，前往古意盎然的奈良。' },
+                        { id: 302, type: '交通方式', name: '地鐵御堂筋線 + 近鐵線', time: '08:10', transportMode: 'train', transportTime: 50, note: '本町站搭地鐵至【難波】轉乘【近鐵奈良線】直達奈良。' },
+                        { id: 303, type: '景點', name: '奈良公園 (梅花鹿)', time: '09:00', note: '在櫻花紛飛的草地上與小鹿互動，體驗餵食鹿餅的樂趣。' },
+                        { id: 304, type: '景點', name: '東大寺 (大佛殿)', time: '10:15', ticket: '¥600', note: '世界最大的木造建築，親睹莊嚴雄偉的奈良大佛。' },
+                        { id: 305, type: '景點', name: '春日大社', time: '11:30', note: '感受古木參天的幽靜氛圍，欣賞充滿歷史感的萬燈籠。' },
+                        { id: 306, type: '美食', name: '奈良午餐', time: '13:00', note: '推薦體驗當地名產「柿葉壽司」或志津香釜飯。' },
+                        { id: 307, type: '交通方式', name: 'JR 奈良線 (京都行)', time: '14:00', transportMode: 'train', transportTime: 40, note: '搭乘奈良線前往超人氣的千本鳥居。' },
+                        { id: 308, type: '景點', name: '伏見稻荷大社 (千本鳥居)', time: '14:50', note: '穿越連綿不絕的紅色鳥居隧道，是京都最著名的視覺地標。' },
+                        { id: 309, type: '交通方式', name: 'JR 奈良線 > 京都站 > 難波', time: '16:45', transportMode: 'train', transportTime: 85, note: '帶著滿滿回憶返回大阪市區。' },
+                        { id: 310, type: '美食', name: '道頓堀晚餐', time: '18:30', note: '探索巷弄內的高評價居酒屋或炸串店。' },
+                        { id: 311, type: '住宿', name: '返回飯店', time: '21:00' }
+                    ],
+                    '2026-04-04': [
+                        { id: 400, type: '住宿', name: '飯店出發', time: '08:00', note: '前往最具代表性的千年古都京都。' },
+                        { id: 401, type: '交通方式', name: '本町 > 新大阪 > 京都', time: '08:20', transportMode: 'train', transportTime: 45, note: '利用地鐵與 JR 高效抵達京都站。' },
+                        { id: 402, type: '交通方式', name: '京都車站 > 清水寺', time: '09:30', transportMode: 'train', transportTime: 20, note: '轉乘巴士或電車前往清水坂。' },
+                        { id: 403, type: '景點', name: '清水寺 (清水舞台)', time: '10:00', ticket: '¥400', note: '站在全木造懸空舞台上，俯瞰清水寺境內的櫻花雲海與京都市景。' },
+                        { id: 404, type: '景點', name: '產寧坂、二年坂', time: '11:30', note: '漫步在充滿江戶風情的石坂小徑，尋找特色茶屋與紀念品。' },
+                        { id: 405, type: '美食', name: '京都祇園午餐', time: '13:00', note: '品嚐道地的湯豆腐或京料理定食。' },
+                        { id: 406, type: '景點', name: '祇園、花見小路', time: '14:30', note: '幸運的話能瞥見藝伎的身影，感受傳統木造町家的魅力。' },
+                        { id: 407, type: '景點', name: '鴨川散策', time: '16:00', note: '在河畔稍坐，看著櫻花隨風飄落河面，體驗在地人的慢活生活。' },
+                        { id: 408, type: '交通方式', name: '河原町 > 京都站 > 難波', time: '18:30', transportMode: 'train', transportTime: 80, note: '結束優雅的京都之行，返回大阪。' },
+                        { id: 410, type: '住宿', name: '回飯店', time: '20:30' }
+                    ],
+                    '2026-04-05': [
+                        { id: 501, type: '住宿', name: '飯店出發', time: '09:00', note: '今日探索大阪的海灣風景與懷舊庶民文化。' },
+                        { id: 502, type: '交通方式', name: '地鐵本町站 > 大阪港站', time: '09:15', transportMode: 'train', transportTime: 15, note: '中央線直達大阪灣區。' },
+                        { id: 503, type: '景點', name: '海遊館', time: '10:00', ticket: '約 ¥2,700', note: '世界級規模的水族館，必看明星「鯨鯊」在巨大的太平洋水槽中巡游。' },
+                        { id: 505, type: '交通方式', name: '大阪港 > 通天閣 (新世界)', time: '11:45', transportMode: 'train', transportTime: 30, note: '前往充滿昭和情懷的新世界商圈。' },
+                        { id: 5051, type: '美食', name: '新世界：炸串午餐', time: '12:15', note: '新世界是炸串發源地，體驗「沾醬僅限一次」的獨特食文化。' },
+                        { id: 506, type: '景點', name: '通天閣', time: '13:15', ticket: '展望台 ¥900', note: '大阪的地標，一定要摸摸比利肯幸運之神的腳底祈求好運。' },
+                        { id: 507, type: '景點', name: '天王寺動物園', time: '14:00', ticket: '¥500', note: '位處市中心的都市綠洲，悠閒參觀各種動物。' },
+                        { id: 508, type: '景點', name: '阿倍野 HARUKAS 夜景', time: '17:00', ticket: '¥1,500', note: '登上 300 公尺高的日本第一高樓，欣賞 360 度無死角的大阪華麗夜景。' },
+                        { id: 509, type: '交通方式', name: '天王寺站 > 本町站', time: '19:30', transportMode: 'train', transportTime: 15 },
+                        { id: 510, type: '住宿', name: '飯店休息', time: '20:00' }
+                    ], 
+                    '2026-04-06': [
+                        { id: 600, type: '住宿', name: '起床與整理行李', time: '07:30', note: '最後檢查行李、護照及隨身貴重物品。' },
+                        { id: 601, type: '住宿', name: '飯店辦理退房', time: '08:15', note: '與舒適的房間道別，帶著滿載的回憶出發。' },
+                        { id: 602, type: '交通方式', name: '本町站 > 難波站', time: '08:30', transportMode: 'train', transportTime: 5, note: '最後一次搭乘便利的大阪地鐵。' },
+                        { id: 603, type: '交通方式', name: '南海難波站 > 關西機場', time: '08:45', transportMode: 'train', transportTime: 40, note: '搭乘南海特急，準時抵達機場。' },
+                        { id: 604, type: '航班', name: '抵達關西機場報到 (IT-285)', time: '09:30', note: '建議提前兩小時到櫃檯排隊，以免海關人潮較多。' },
+                        { id: 605, type: '景點', name: '免稅店採購與最後巡禮', time: '10:30', note: '在免稅店補貨 Royce 巧克力、薯條三兄弟等經典伴手禮。' },
+                        { id: 606, type: '航班', name: '飛機起飛 (KIX > KHH)', time: '12:00', note: '帶著櫻花季的粉紅心情飛回高雄。' },
+                        { id: 607, type: '住宿', name: '抵達溫溫暖的家', time: '14:00' }
+                    ]
+                });
+
+                const exchange = ref({ jpy: 1000, rate: 0.215 });
+
+                const refreshIcons = () => {
+                    nextTick(() => {
+                        if (typeof lucide !== 'undefined') lucide.createIcons();
+                    });
+                };
+
+                const getTransportIcon = (mode) => {
+                    const icons = { 'car': 'car', 'train': 'train', 'walk': 'walking' };
+                    return icons[mode] || 'train';
+                };
+
+                const getTypeColor = (t) => {
+                    const colors = {
+                        '景點': 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100',
+                        '住宿': 'bg-blue-50 text-blue-600 ring-1 ring-blue-100',
+                        '美食': 'bg-orange-50 text-orange-600 ring-1 ring-orange-100',
+                        '航班': 'bg-slate-800 text-white',
+                        '交通方式': 'bg-blue-600 text-white'
+                    };
+                    return colors[t] || 'bg-gray-100';
+                };
+
+                watch([currentTab, selectedDate, weatherOpen, selectedCity], refreshIcons);
+
+                onMounted(() => {
+                    refreshIcons();
+                });
+
+                return {
+                    currentTab, selectedDate, dates, dailyPlans, weatherOpen, selectedCity, weatherData, exchange,
+                    getTransportIcon, getTypeColor, refreshIcons
+                };
+            }
+        };
+
+        createApp(App).mount('#app');
+    </script>
+</body>
+</html>
